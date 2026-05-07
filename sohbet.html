@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZipChat 💬</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Pacifico&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --c1:#FF6B6B; --c2:#FFD93D; --c3:#6BCB77;
+    --c4:#4D96FF; --c5:#C77DFF;
+    --bg:#0F0E17; --surface:#1A1928; --surface2:#242338;
+    --text:#FFFFFE; --text2:#A7A9BE;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Nunito',sans-serif; background:var(--bg); color:var(--text); height:100vh; overflow:hidden; }
+  body::before {
+    content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:
+      radial-gradient(ellipse 600px 400px at 10% 20%,rgba(255,107,107,.12) 0%,transparent 70%),
+      radial-gradient(ellipse 500px 500px at 90% 80%,rgba(77,150,255,.12) 0%,transparent 70%),
+      radial-gradient(ellipse 400px 300px at 50% 50%,rgba(199,125,255,.07) 0%,transparent 70%);
+  }
+
+  /* ── AUTH ── */
+  #auth { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; background:var(--bg); padding:20px; overflow-y:auto; }
+  .card { background:var(--surface); border-radius:28px; padding:32px 26px; width:100%; max-width:400px; border:1.5px solid rgba(255,255,255,.07); box-shadow:0 30px 80px rgba(0,0,0,.5); animation:up .5s cubic-bezier(.16,1,.3,1); }
+  @keyframes up { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
+  .logo { font-family:'Pacifico',cursive; font-size:2.2rem; text-align:center; margin-bottom:4px; background:linear-gradient(135deg,var(--c1),var(--c2),var(--c4)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  .sub { text-align:center; color:var(--text2); font-size:.85rem; margin-bottom:22px; }
+
+  /* Tabs */
+  .tabs { display:flex; gap:6px; margin-bottom:22px; background:var(--surface2); border-radius:14px; padding:4px; }
+  .tab { flex:1; padding:10px; border:none; border-radius:11px; font-family:'Nunito',sans-serif; font-size:.9rem; font-weight:700; cursor:pointer; transition:all .25s; color:var(--text2); background:transparent; }
+  .tab.on { background:linear-gradient(135deg,var(--c4),var(--c5)); color:#fff; box-shadow:0 4px 14px rgba(77,150,255,.35); }
+
+  .lbl { display:block; font-size:.72rem; font-weight:900; letter-spacing:.08em; text-transform:uppercase; color:var(--text2); margin-bottom:7px; }
+  .inp { width:100%; padding:13px 15px; border-radius:13px; background:var(--surface2); border:1.5px solid rgba(255,255,255,.08); color:var(--text); font-family:'Nunito',sans-serif; font-size:.95rem; outline:none; transition:border-color .2s; margin-bottom:16px; }
+  .inp:focus { border-color:var(--c4); }
+
+  /* Avatar kategorileri */
+  .av-cats { display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
+  .av-cat { padding:5px 12px; border-radius:20px; border:1.5px solid rgba(255,255,255,.1); background:transparent; color:var(--text2); font-family:'Nunito',sans-serif; font-size:.78rem; font-weight:700; cursor:pointer; transition:all .2s; }
+  .av-cat.on { border-color:var(--c4); color:var(--c4); background:rgba(77,150,255,.1); }
+  .av-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:7px; margin-bottom:20px; max-height:130px; overflow-y:auto; padding:2px; }
+  .av-grid::-webkit-scrollbar { width:3px; }
+  .av-grid::-webkit-scrollbar-thumb { background:rgba(255,255,255,.1); border-radius:3px; }
+  .av-opt { aspect-ratio:1; border-radius:50%; border:2.5px solid transparent; background:var(--surface2); font-size:1.35rem; display:flex; align-items:center; justify-content:center; cursor:pointer; transition:all .2s; }
+  .av-opt.s { border-color:var(--c4); transform:scale(1.15); box-shadow:0 0 0 4px rgba(77,150,255,.2); }
+
+  .btn-main { width:100%; padding:14px; border:none; border-radius:15px; background:linear-gradient(135deg,var(--c4),var(--c5)); color:#fff; font-family:'Nunito',sans-serif; font-size:1rem; font-weight:900; cursor:pointer; transition:all .2s; box-shadow:0 6px 20px rgba(77,150,255,.35); }
+  .btn-main:hover { transform:translateY(-2px); }
+  #err { color:var(--c1); font-size:.83rem; text-align:center; margin-top:10px; min-height:18px; }
+
+  /* ── APP ── */
+  #app { display:none; height:100vh; position:relative; z-index:1; }
+  #app.on { display:flex; }
+
+  /* SIDEBAR */
+  .sb { width:260px; min-width:260px; background:var(--surface); border-right:1px solid rgba(255,255,255,.06); display:flex; flex-direction:column; height:100vh; }
+  .sb-top { padding:15px 14px 11px; border-bottom:1px solid rgba(255,255,255,.06); }
+  .slogo { font-family:'Pacifico',cursive; font-size:1.35rem; background:linear-gradient(135deg,var(--c1),var(--c2)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  .me { display:flex; align-items:center; gap:10px; padding:11px 14px; border-bottom:1px solid rgba(255,255,255,.06); cursor:pointer; }
+  .av { width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:1.2rem; flex-shrink:0; position:relative; }
+  .av.lg { width:46px; height:46px; font-size:1.5rem; }
+  .av.sm { width:32px; height:32px; font-size:1rem; }
+  .av.xl { width:72px; height:72px; font-size:2.4rem; }
+  .dot { position:absolute; bottom:1px; right:1px; width:10px; height:10px; border-radius:50%; border:2px solid var(--surface); background:var(--c3); }
+  .dot.off { background:var(--text2); }
+  .nm { font-weight:800; font-size:.9rem; }
+  .st { font-size:.75rem; color:var(--c3); }
+  .sec { padding:9px 14px 4px; font-size:.7rem; font-weight:900; letter-spacing:.1em; text-transform:uppercase; color:var(--text2); }
+  .ulist { flex:1; overflow-y:auto; }
+  .ulist::-webkit-scrollbar { width:3px; }
+  .ulist::-webkit-scrollbar-thumb { background:rgba(255,255,255,.1); border-radius:3px; }
+  .ui { display:flex; align-items:center; gap:10px; padding:10px 14px; cursor:pointer; border-left:3px solid transparent; transition:all .2s; }
+  .ui:hover { background:rgba(255,255,255,.04); }
+  .ui.act { background:rgba(77,150,255,.1); border-left-color:var(--c4); }
+  .no-u { padding:18px 14px; color:var(--text2); font-size:.85rem; text-align:center; line-height:1.7; }
+
+  /* CHAT */
+  .chat { flex:1; display:flex; flex-direction:column; height:100vh; overflow:hidden; }
+  .ch-ph { flex:1; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:12px; color:var(--text2); }
+  .ch-ph .big { font-size:3.5rem; }
+  .ch-ph p { font-weight:700; }
+  .ch-ph span { font-size:.85rem; }
+  .ch-head { padding:13px 18px; display:flex; align-items:center; gap:12px; background:rgba(26,25,40,.85); backdrop-filter:blur(12px); border-bottom:1px solid rgba(255,255,255,.06); flex-shrink:0; }
+  .ch-head-info { flex:1; }
+  .ch-nm { font-weight:800; }
+  .ch-st { font-size:.75rem; color:var(--text2); }
+  .ch-st.on { color:var(--c3); }
+  .msgs { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:5px; }
+  .msgs::-webkit-scrollbar { width:4px; }
+  .msgs::-webkit-scrollbar-thumb { background:rgba(255,255,255,.08); border-radius:4px; }
+  .mrow { display:flex; align-items:flex-end; gap:7px; animation:msgIn .22s cubic-bezier(.16,1,.3,1); position:relative; }
+  @keyframes msgIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .mrow.mine { flex-direction:row-reverse; }
+  .mrow:hover .mact { opacity:1; }
+  .bbl { max-width:65%; padding:10px 15px; border-radius:18px; font-size:.92rem; line-height:1.5; word-break:break-word; }
+  .mine .bbl { background:linear-gradient(135deg,var(--c4),var(--c5)); color:#fff; border-bottom-right-radius:5px; }
+  .theirs .bbl { background:var(--surface2); border-bottom-left-radius:5px; }
+  .bbl.del { opacity:.5; font-style:italic; }
+  .msg-img { max-width:220px; max-height:220px; border-radius:14px; display:block; cursor:pointer; }
+  .read-st { font-size:.7rem; margin-bottom:2px; align-self:flex-end; padding:0 2px; color:var(--text2); }
+  .read-st.rd { color:var(--c3); }
+  .mt { font-size:.67rem; color:var(--text2); padding:0 3px; align-self:flex-end; margin-bottom:2px; white-space:nowrap; }
+  .ddiv { text-align:center; margin:12px 0; position:relative; }
+  .ddiv span { font-size:.7rem; font-weight:700; color:var(--text2); background:var(--bg); padding:0 10px; position:relative; z-index:1; }
+  .ddiv::before { content:''; position:absolute; left:0; right:0; top:50%; height:1px; background:rgba(255,255,255,.07); }
+  .mact { opacity:0; transition:opacity .2s; display:flex; gap:4px; align-self:center; }
+  .ma { background:var(--surface2); border:none; border-radius:8px; padding:5px 7px; cursor:pointer; font-size:.75rem; color:var(--text2); transition:all .15s; }
+  .ma:hover { background:var(--surface); color:var(--text); }
+  .ma.d:hover { color:var(--c1); }
+
+  /* INPUT */
+  .ibar { padding:12px 14px; background:rgba(26,25,40,.9); backdrop-filter:blur(12px); border-top:1px solid rgba(255,255,255,.06); flex-shrink:0; }
+  .edit-ban { background:rgba(77,150,255,.15); border-radius:10px; padding:6px 12px; margin-bottom:8px; font-size:.8rem; color:var(--c4); display:none; justify-content:space-between; align-items:center; }
+  .edit-ban.show { display:flex; }
+  .iinner { display:flex; align-items:center; gap:8px; background:var(--surface2); border-radius:18px; padding:8px 12px; border:1.5px solid rgba(255,255,255,.06); transition:border-color .2s; }
+  .iinner:focus-within { border-color:var(--c4); }
+  #mi { flex:1; background:none; border:none; outline:none; color:var(--text); font-family:'Nunito',sans-serif; font-size:.93rem; resize:none; max-height:100px; line-height:1.5; }
+  #mi::placeholder { color:var(--text2); }
+  .epb,.imgb { background:none; border:none; cursor:pointer; font-size:1.25rem; padding:3px; transition:transform .15s; }
+  .epb:hover,.imgb:hover { transform:scale(1.2); }
+  .imgb { color:var(--text2); }
+  .imgb:hover { color:var(--c4); }
+  .sndb { background:linear-gradient(135deg,var(--c4),var(--c5)); border:none; border-radius:12px; padding:8px 10px; cursor:pointer; font-size:.95rem; color:#fff; box-shadow:0 4px 12px rgba(77,150,255,.3); transition:all .2s; flex-shrink:0; }
+  .sndb:hover { transform:translateY(-1px); }
+  #imgInput { display:none; }
+  .epick { position:absolute; bottom:70px; left:50%; transform:translateX(-50%); background:var(--surface); border-radius:16px; padding:12px; border:1px solid rgba(255,255,255,.1); box-shadow:0 20px 60px rgba(0,0,0,.5); z-index:50; width:295px; display:none; animation:up .2s cubic-bezier(.16,1,.3,1); }
+  .epick.open { display:block; }
+  .epg { display:grid; grid-template-columns:repeat(8,1fr); gap:3px; }
+  .ee { font-size:1.3rem; padding:5px; border-radius:7px; cursor:pointer; text-align:center; border:none; background:none; }
+  .ee:hover { background:rgba(255,255,255,.1); transform:scale(1.2); }
+
+  /* MODAL */
+  .ov { position:fixed; inset:0; background:rgba(0,0,0,.6); backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; z-index:200; padding:20px; }
+  .ov.h { display:none; }
+  .modal { background:var(--surface); border-radius:24px; padding:26px 22px; width:100%; max-width:310px; border:1px solid rgba(255,255,255,.1); box-shadow:0 30px 80px rgba(0,0,0,.5); animation:up .3s cubic-bezier(.16,1,.3,1); }
+  .modal h3 { font-size:1.1rem; font-weight:900; margin-bottom:16px; }
+  .mnm { text-align:center; font-size:1.2rem; font-weight:900; margin-bottom:3px; }
+  .mmail { text-align:center; font-size:.8rem; color:var(--text2); margin-bottom:20px; }
+  .bsec { width:100%; padding:11px; background:var(--surface2); border:1.5px solid rgba(255,255,255,.08); border-radius:12px; color:var(--text); font-family:'Nunito',sans-serif; font-size:.9rem; font-weight:700; cursor:pointer; transition:all .2s; margin-bottom:8px; }
+  .bsec:hover { background:rgba(255,255,255,.08); }
+  .bdng { width:100%; padding:11px; background:rgba(255,107,107,.15); border:1.5px solid rgba(255,107,107,.3); border-radius:12px; color:var(--c1); font-family:'Nunito',sans-serif; font-size:.9rem; font-weight:700; cursor:pointer; }
+  .bdng:hover { background:rgba(255,107,107,.25); }
+
+  /* Resim büyütme */
+  .imgov { position:fixed; inset:0; background:rgba(0,0,0,.92); z-index:500; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .imgov.h { display:none; }
+  .imgov img { max-width:95vw; max-height:95vh; border-radius:12px; }
+
+  /* TOAST */
+  .toast { position:fixed; bottom:26px; left:50%; transform:translateX(-50%) translateY(70px); background:var(--surface2); border-radius:12px; padding:11px 20px; font-size:.87rem; font-weight:700; color:var(--text); box-shadow:0 10px 40px rgba(0,0,0,.4); transition:transform .3s cubic-bezier(.16,1,.3,1); z-index:300; white-space:nowrap; border:1px solid rgba(255,255,255,.1); }
+  .toast.show { transform:translateX(-50%) translateY(0); }
+
+  /* MOBILE */
+  @media (max-width:620px) {
+    .sb { width:100%; min-width:0; position:fixed; inset:0; z-index:10; transition:transform .3s; }
+    .sb.mh { transform:translateX(-100%); }
+    .bk { display:flex !important; }
+    .bbl { max-width:78%; }
+    .msg-img { max-width:180px; }
+  }
+  .bk { display:none; background:none; border:none; color:var(--text); font-size:1.3rem; cursor:pointer; padding:4px; }
+
+  .c0{background:linear-gradient(135deg,#FF6B6B,#FF8E53)}
+  .c1{background:linear-gradient(135deg,#4D96FF,#6BCB77)}
+  .c2{background:linear-gradient(135deg,#C77DFF,#FF6B6B)}
+  .c3{background:linear-gradient(135deg,#FFD93D,#FF6B6B)}
+  .c4{background:linear-gradient(135deg,#6BCB77,#4D96FF)}
+  .c5{background:linear-gradient(135deg,#FF6B9D,#C77DFF)}
+</style>
+</head>
+<body>
+
+<!-- AUTH -->
+<div id="auth">
+  <div class="card">
+    <div class="logo">ZipChat 💬</div>
+    <p class="sub">Arkadaşlarınla özel sohbet et!</p>
+
+    <div class="tabs">
+      <button class="tab on" id="tab-login" onclick="switchTab('login')">Giriş Yap</button>
+      <button class="tab" id="tab-reg" onclick="switchTab('reg')">Kayıt Ol</button>
+    </div>
+
+    <!-- GİRİŞ FORMU -->
+    <div id="form-login">
+      <label class="lbl">E-posta</label>
+      <input class="inp" id="l-email" type="email" placeholder="ornek@mail.com">
+      <label class="lbl">Şifre</label>
+      <input class="inp" id="l-pass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()">
+      <button class="btn-main" onclick="doLogin()">🚀 Giriş Yap</button>
+    </div>
+
+    <!-- KAYIT FORMU -->
+    <div id="form-reg" style="display:none">
+      <label class="lbl">Kullanıcı Adı</label>
+      <input class="inp" id="r-name" type="text" placeholder="Havalı bir isim 😎" maxlength="20">
+      <label class="lbl">Avatar Kategorisi</label>
+      <div class="av-cats" id="avCats"></div>
+      <label class="lbl">Avatar Seç</label>
+      <div class="av-grid" id="avGrid"></div>
+      <label class="lbl">E-posta</label>
+      <input class="inp" id="r-email" type="email" placeholder="ornek@mail.com">
+      <label class="lbl">Şifre</label>
+      <input class="inp" id="r-pass" type="password" placeholder="En az 6 karakter" onkeydown="if(event.key==='Enter')doRegister()">
+      <button class="btn-main" onclick="doRegister()">✨ Hesap Oluştur</button>
+    </div>
+
+    <div id="err"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="sb" id="sb">
+    <div class="sb-top"><div class="slogo">ZipChat 💬</div></div>
+    <div class="me" onclick="openMod()">
+      <div class="av c1" id="myAv">🦊<div class="dot"></div></div>
+      <div><div class="nm" id="myNm">Ben</div><div class="st">Çevrimiçi</div></div>
+    </div>
+    <div class="sec">Kullanıcılar</div>
+    <div class="ulist" id="ulist"><div class="no-u">Henüz kimse yok.<br>Arkadaşlarına linki at! 🔗</div></div>
+  </div>
+
+  <div class="chat">
+    <div class="ch-ph" id="chPh">
+      <div class="big">💬</div>
+      <p>Bir arkadaş seç</p>
+      <span>Soldan birine tıkla</span>
+    </div>
+    <div id="chMain" style="display:none;flex-direction:column;height:100%;overflow:hidden">
+      <div class="ch-head">
+        <button class="bk" onclick="goBack()">←</button>
+        <div class="av lg" id="pAv">🐼<div class="dot" id="pDot"></div></div>
+        <div class="ch-head-info">
+          <div class="ch-nm" id="pNm">Ad</div>
+          <div class="ch-st" id="pSt">çevrimdışı</div>
+        </div>
+      </div>
+      <div class="msgs" id="msgs"></div>
+      <div style="position:relative">
+        <div class="epick" id="epick"><div class="epg" id="epg"></div></div>
+        <div class="ibar">
+          <div class="edit-ban" id="editBan">
+            <span>✏️ Mesaj düzenleniyor...</span>
+            <button onclick="cancelEdit()" style="background:none;border:none;color:var(--c1);cursor:pointer;font-size:1rem">✕</button>
+          </div>
+          <div class="iinner">
+            <button class="epb" onclick="togEp()">😊</button>
+            <button class="imgb" onclick="document.getElementById('imgInput').click()">🖼️</button>
+            <input type="file" id="imgInput" accept="image/*" onchange="sendImage(event)">
+            <textarea id="mi" rows="1" placeholder="Bir şeyler yaz..." onkeydown="onKey(event)" oninput="rsz(this)"></textarea>
+            <button class="sndb" onclick="send()">➤</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PROFİL MODAL -->
+<div class="ov h" id="mod">
+  <div class="modal">
+    <h3>👤 Profil</h3>
+    <div class="av xl" style="margin:0 auto 14px;background:var(--surface2)" id="mAv">🦊</div>
+    <div class="mnm" id="mNm">Kullanıcı</div>
+    <div class="mmail" id="mMail">mail@mail.com</div>
+    <button class="bsec" onclick="closeMod()">Kapat</button>
+    <button class="bdng" onclick="logout()">🚪 Çıkış Yap</button>
+  </div>
+</div>
+
+<!-- Resim büyütme -->
+<div class="imgov h" id="imgOv" onclick="closeImg()">
+  <img id="imgFull" src="">
+</div>
+
+<div class="toast" id="tst"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import {
+  getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  signOut, onAuthStateChanged, updateProfile
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getDatabase, ref, set, onValue, push, update, off, onDisconnect }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const fbApp = initializeApp({
+  apiKey:"AIzaSyDLJ7uJ6TuQlyYOupEE5CMV8zutl6ZtapM",
+  authDomain:"zigchat-7cd60.firebaseapp.com",
+  databaseURL:"https://zigchat-7cd60-default-rtdb.us-central1.firebasedatabase.app",
+  projectId:"zigchat-7cd60",
+  storageBucket:"zigchat-7cd60.firebasestorage.app",
+  messagingSenderId:"318192916333",
+  appId:"1:318192916333:web:dec581ec557c7e84096c64"
+});
+const auth = getAuth(fbApp);
+const db   = getDatabase(fbApp);
+
+// ── Avatar kategorileri ──
+const AV_CATS = {
+  '🐾 Hayvanlar': ['🦊','🐼','🦁','🐯','🐻','🐨','🐸','🐧','🦋','🦅','🐉','🦄','🐺','🦊','🐮','🐷','🐙','🦈','🦎','🐬'],
+  '😎 Yüzler':   ['😀','😎','🤩','🥸','🤖','👻','💀','🎃','🥷','🧙','🦸','🧛','🤡','👽','🧟','😈','🤠','🥳','🧐','🫡'],
+  '⚡ Semboller': ['⚡','🔥','💎','🌙','⭐','🌈','❄️','💫','🎯','🎵','🎮','🏆','💡','🚀','🌊','🍀','🎭','🎨','🔮','💥'],
+  '🍕 Eğlence':  ['🍕','🎸','🎲','🃏','🎪','🎠','🎡','🎢','🎯','🎳','🎰','🎱','🎭','🤹','🎪','🎬','📸','🎤','🎧','🎺'],
+};
+const CAT_NAMES = Object.keys(AV_CATS);
+const EMS = ['😀','😂','🥰','😎','🤩','😜','🤔','😱','🥳','😴','😤','🤗','👍','❤️','🔥','✨','🎉','🙌','👀','💪','🚀','⚡','🌈','🎵','🍕','🎮','💡','🦊','🐼','🦁','🐸','🦋'];
+const CLS = ['c0','c1','c2','c3','c4','c5'];
+
+let ME=null, pid=null, pdata=null, selAv=AV_CATS[CAT_NAMES[0]][0], selCat=CAT_NAMES[0];
+let editingMsgId=null, lastMsgCount=0;
+
+window.switchTab=switchTab; window.doLogin=doLogin; window.doRegister=doRegister;
+window.send=send; window.onKey=onKey; window.rsz=rsz; window.togEp=togEp;
+window.openMod=openMod; window.closeMod=closeMod; window.logout=logout;
+window.goBack=goBack; window.sendImage=sendImage; window.closeImg=closeImg;
+window.cancelEdit=cancelEdit;
+
+// ── Kategori butonları ──
+const catsEl=document.getElementById('avCats');
+CAT_NAMES.forEach((cat,i)=>{
+  const b=document.createElement('button');
+  b.className='av-cat'+(i===0?' on':''); b.textContent=cat;
+  b.onclick=()=>{ document.querySelectorAll('.av-cat').forEach(x=>x.classList.remove('on')); b.classList.add('on'); selCat=cat; renderAvGrid(); };
+  catsEl.appendChild(b);
+});
+
+function renderAvGrid(){
+  const grid=document.getElementById('avGrid'); grid.innerHTML='';
+  AV_CATS[selCat].forEach((e,i)=>{
+    const b=document.createElement('button');
+    b.className='av-opt'+(e===selAv?' s':''); b.textContent=e;
+    b.onclick=()=>{ document.querySelectorAll('.av-opt').forEach(x=>x.classList.remove('s')); b.classList.add('s'); selAv=e; };
+    grid.appendChild(b);
+  });
+}
+renderAvGrid();
+
+// ── Emoji picker ──
+const eg=document.getElementById('epg');
+EMS.forEach(e=>{ const b=document.createElement('button'); b.className='ee'; b.textContent=e; b.onclick=()=>insEm(e); eg.appendChild(b); });
+
+// ── Tab geçişi ──
+function switchTab(t){
+  document.getElementById('tab-login').classList.toggle('on',t==='login');
+  document.getElementById('tab-reg').classList.toggle('on',t==='reg');
+  document.getElementById('form-login').style.display=t==='login'?'block':'none';
+  document.getElementById('form-reg').style.display=t==='reg'?'block':'none';
+  document.getElementById('err').textContent='';
+}
+
+// ── Auth ──
+onAuthStateChanged(auth, user=>{
+  if(user){ setupApp(user); }
+  else {
+    document.getElementById('auth').style.display='flex';
+    document.getElementById('app').classList.remove('on');
+  }
+});
+
+function setupApp(user){
+  const parts=(user.displayName||'').split('|');
+  const name=parts[0]||'Kullanıcı';
+  const av=parts[1]||'🦊';
+  ME={id:user.uid, name, av, email:user.email};
+  document.getElementById('auth').style.display='none';
+  document.getElementById('app').classList.add('on');
+  document.getElementById('myNm').textContent=name;
+  document.getElementById('myAv').childNodes[0].textContent=av;
+  document.getElementById('mAv').textContent=av;
+  document.getElementById('mNm').textContent=name;
+  document.getElementById('mMail').textContent=user.email;
+  const ur=ref(db,`users/${user.uid}`);
+  set(ur,{name,av,online:true,ts:Date.now()});
+  onDisconnect(ur).update({online:false});
+  listenUsers();
+}
+
+async function doLogin(){
+  const email=document.getElementById('l-email').value.trim();
+  const pass=document.getElementById('l-pass').value;
+  if(!email||!pass){ setErr('Tüm alanları doldur!'); return; }
+  try { await signInWithEmailAndPassword(auth,email,pass); toast('Hoş geldin! 🎉'); }
+  catch(e){ setErr(fbErr(e.code)); }
+}
+
+async function doRegister(){
+  const name=document.getElementById('r-name').value.trim();
+  const email=document.getElementById('r-email').value.trim();
+  const pass=document.getElementById('r-pass').value;
+  if(!name||!email||!pass){ setErr('Tüm alanları doldur!'); return; }
+  if(pass.length<6){ setErr('Şifre en az 6 karakter!'); return; }
+  try {
+    const cred=await createUserWithEmailAndPassword(auth,email,pass);
+    await updateProfile(cred.user,{displayName:`${name}|${selAv}`});
+    toast('Hesap oluşturuldu! ✨');
+  } catch(e){ setErr(fbErr(e.code)); }
+}
+
+function fbErr(code){
+  const m={'auth/email-already-in-use':'Bu e-posta zaten kullanımda.','auth/invalid-email':'Geçersiz e-posta.','auth/wrong-password':'Şifre yanlış.','auth/user-not-found':'Bu e-posta kayıtlı değil.','auth/too-many-requests':'Çok fazla deneme, bekle.','auth/invalid-credential':'E-posta veya şifre hatalı.'};
+  return m[code]||'Hata: '+code;
+}
+function setErr(m){ document.getElementById('err').textContent=m; }
+
+// ── Bildirim sesi ──
+function playNotif(){
+  try {
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const o=ctx.createOscillator(); const g=ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.frequency.setValueAtTime(880,ctx.currentTime);
+    o.frequency.setValueAtTime(1100,ctx.currentTime+0.1);
+    g.gain.setValueAtTime(0.3,ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+0.3);
+    o.start(); o.stop(ctx.currentTime+0.3);
+  } catch(e){}
+}
+
+function cl(id){ let h=0; for(let c of id) h=((h<<5)-h)+c.charCodeAt(0); return CLS[Math.abs(h)%CLS.length]; }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function toast(m){ const t=document.getElementById('tst'); t.textContent=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2800); }
+
+function listenUsers(){
+  onValue(ref(db,'users'),snap=>{
+    const d=snap.val()||{};
+    renderUsers(d);
+    if(pid&&d[pid]) updPeer(d[pid]);
+  });
+}
+
+function renderUsers(data){
+  const ul=document.getElementById('ulist');
+  const oth=Object.entries(data).filter(([id])=>id!==ME.id);
+  if(!oth.length){ ul.innerHTML='<div class="no-u">Henüz kimse yok.<br>Arkadaşlarına linki at! 🔗</div>'; return; }
+  ul.innerHTML='';
+  oth.sort((a,b)=>(b[1].online?1:0)-(a[1].online?1:0));
+  oth.forEach(([id,u])=>{
+    const d=document.createElement('div');
+    d.className='ui'+(id===pid?' act':'');
+    d.innerHTML=`<div class="av sm ${cl(id)}">${u.av||'👤'}<div class="dot ${u.online?'':'off'}"></div></div><div><div class="nm">${esc(u.name)}</div><div style="font-size:.75rem;color:${u.online?'var(--c3)':'var(--text2)'}">${u.online?'● Çevrimiçi':'○ Çevrimdışı'}</div></div>`;
+    d.onclick=()=>openChat(id,u);
+    ul.appendChild(d);
+  });
+}
+
+function openChat(id,u){
+  pid=id; pdata=u; lastMsgCount=0;
+  document.getElementById('pAv').childNodes[0].textContent=u.av||'👤';
+  document.getElementById('pNm').textContent=u.name;
+  updPeer(u);
+  document.getElementById('chPh').style.display='none';
+  document.getElementById('chMain').style.display='flex';
+  document.getElementById('sb').classList.add('mh');
+  document.querySelectorAll('.ui').forEach(e=>e.classList.remove('act'));
+  listenMsgs();
+  markRead();
+}
+
+function updPeer(u){
+  document.getElementById('pDot').className='dot'+(u.online?'':' off');
+  const s=document.getElementById('pSt');
+  s.textContent=u.online?'Çevrimiçi':'Çevrimdışı';
+  s.className='ch-st'+(u.online?' on':'');
+}
+
+function cid(){ return [ME.id,pid].sort().join('_'); }
+
+function listenMsgs(){
+  off(ref(db,`msgs/${cid()}`));
+  onValue(ref(db,`msgs/${cid()}`),snap=>{
+    const data=snap.val()||{};
+    const count=Object.keys(data).length;
+    if(lastMsgCount>0&&count>lastMsgCount){
+      const msgs=Object.values(data).sort((a,b)=>a.ts-b.ts);
+      const last=msgs[msgs.length-1];
+      if(last&&last.uid!==ME.id){ playNotif(); markRead(); }
+    }
+    lastMsgCount=count;
+    renderMsgs(data);
+  });
+}
+
+function markRead(){
+  if(!pid||!ME) return;
+  set(ref(db,`reads/${cid()}/${ME.id}`),{ts:Date.now()});
+}
+
+function renderMsgs(data){
+  const c=document.getElementById('msgs');
+  const atBottom=c.scrollHeight-c.scrollTop-c.clientHeight<80;
+  const list=Object.entries(data).sort((a,b)=>a[1].ts-b[1].ts);
+  c.innerHTML=''; let ld='';
+
+  // Okundu zamanı al
+  onValue(ref(db,`reads/${cid()}/${pid}`),rsnap=>{
+    const readTs=(rsnap.val()||{}).ts||0;
+    list.forEach(([msgId,m])=>{
+      const d=m.ts?new Date(m.ts).toLocaleDateString('tr-TR',{day:'numeric',month:'long'}):'';
+      if(d&&d!==ld){ const dv=document.createElement('div'); dv.className='ddiv'; dv.innerHTML=`<span>${d}</span>`; c.appendChild(dv); ld=d; }
+      const mine=m.uid===ME.id;
+      const row=document.createElement('div'); row.className='mrow '+(mine?'mine':'theirs');
+      const t=m.ts?new Date(m.ts).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}):'';
+
+      if(m.deleted){
+        row.innerHTML=`${!mine?`<div class="av sm ${cl(pid)}">${pdata?.av||'👤'}</div>`:''}<div class="bbl del">🗑️ Silindi</div>`;
+        c.appendChild(row); return;
+      }
+
+      let content='';
+      if(m.type==='image'){
+        content=`<div class="bbl" style="padding:6px"><img class="msg-img" src="${m.img}" onclick="viewImg('${m.img}')"></div>`;
+      } else {
+        content=`<div class="bbl">${esc(m.text)}${m.edited?'<span style="font-size:.65rem;opacity:.6;margin-left:4px">(düz.)</span>':''}</div>`;
+      }
+
+      // Okundu tiki
+      const isRead=mine&&readTs&&m.ts&&readTs>=m.ts;
+      const tick=mine?`<div class="read-st${isRead?' rd':''}">✓✓</div>`:'';
+
+      // Aksiyonlar
+      let acts='';
+      if(mine){
+        if(m.type!=='image') acts=`<div class="mact"><button class="ma" onclick="startEdit('${msgId}','${(m.text||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'")}')">✏️</button><button class="ma d" onclick="delMsg('${msgId}')">🗑️</button></div>`;
+        else acts=`<div class="mact"><button class="ma d" onclick="delMsg('${msgId}')">🗑️</button></div>`;
+      }
+
+      row.innerHTML=`${!mine?`<div class="av sm ${cl(pid)}">${pdata?.av||'👤'}</div>`:''}${mine?acts:''}${content}<div class="mt">${t}</div>${tick}`;
+      c.appendChild(row);
+    });
+    if(atBottom) c.scrollTop=c.scrollHeight;
+  },{onlyOnce:true});
+}
+
+async function delMsg(msgId){
+  if(!confirm('Sil?')) return;
+  await update(ref(db,`msgs/${cid()}/${msgId}`),{deleted:true,text:'',type:'text'});
+  toast('Silindi 🗑️');
+}
+
+function startEdit(msgId,text){
+  editingMsgId=msgId;
+  const inp=document.getElementById('mi'); inp.value=text; inp.focus();
+  document.getElementById('editBan').classList.add('show');
+}
+
+function cancelEdit(){
+  editingMsgId=null;
+  document.getElementById('mi').value='';
+  document.getElementById('editBan').classList.remove('show');
+}
+
+function send(){
+  const inp=document.getElementById('mi'); const text=inp.value.trim();
+  if(!text||!pid) return;
+  if(editingMsgId){
+    update(ref(db,`msgs/${cid()}/${editingMsgId}`),{text,edited:true});
+    cancelEdit(); toast('Düzenlendi ✏️'); return;
+  }
+  push(ref(db,`msgs/${cid()}`),{uid:ME.id,text,type:'text',ts:Date.now()});
+  inp.value=''; inp.style.height='auto';
+  document.getElementById('epick').classList.remove('open');
+}
+
+function sendImage(e){
+  const file=e.target.files[0]; if(!file||!pid) return;
+  if(file.size>800000){ toast('Max 800KB! 📏'); return; }
+  const reader=new FileReader();
+  reader.onload=ev=>{ push(ref(db,`msgs/${cid()}`),{uid:ME.id,type:'image',img:ev.target.result,ts:Date.now()}); toast('Resim gönderildi 🖼️'); };
+  reader.readAsDataURL(file); e.target.value='';
+}
+
+function viewImg(src){ document.getElementById('imgFull').src=src; document.getElementById('imgOv').classList.remove('h'); }
+function closeImg(){ document.getElementById('imgOv').classList.add('h'); }
+function onKey(e){ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); send(); } }
+function rsz(el){ el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,100)+'px'; }
+function togEp(){ document.getElementById('epick').classList.toggle('open'); }
+function insEm(e){ const i=document.getElementById('mi'); const p=i.selectionStart||i.value.length; i.value=i.value.slice(0,p)+e+i.value.slice(p); i.focus(); document.getElementById('epick').classList.remove('open'); }
+function openMod(){ document.getElementById('mod').classList.remove('h'); }
+function closeMod(){ document.getElementById('mod').classList.add('h'); }
+function goBack(){ document.getElementById('sb').classList.remove('mh'); }
+async function logout(){
+  if(ME) update(ref(db,`users/${ME.id}`),{online:false});
+  await signOut(auth); closeMod();
+}
+
+document.addEventListener('click',e=>{
+  const ep=document.getElementById('epick');
+  if(!ep.contains(e.target)&&!e.target.closest('.epb')) ep.classList.remove('open');
+});
+</script>
+</body>
+</html>
